@@ -116,7 +116,7 @@ class PrinterUtility:
         style = {
             "bold": False,
             "align": "left",
-            "size": -18,
+            "size": -15,
             "face": "Courier New",
             "split": False
         }
@@ -216,7 +216,7 @@ class PrinterUtility:
                             try:
                                 font = win32ui.CreateFont({
                                     "name": font_face,
-                                    "height": 28,
+                                    "height": 22,
                                     "weight": 400,
                                 })
                                 break
@@ -229,7 +229,7 @@ class PrinterUtility:
                         y_pos = 50
                         for line in lines:
                             hdc.TextOut(50, y_pos, line)
-                            y_pos += 30
+                            y_pos += 26
                     else:
                         # Styled receipt text printing
                         font_cache = {}
@@ -247,7 +247,7 @@ class PrinterUtility:
                             return font_cache[key]
 
                         y = 40
-                        safe_margin = 35
+                        safe_margin = 15
 
                         for raw_line in lines:
                             content, style = PrinterUtility.parse_line_styles(raw_line)
