@@ -66,7 +66,8 @@ async def update_my_settings(
         'name', 'address', 'phone', 'phone2',
         'currency', 'timezone', 'taxRate',
         'receiptHeader', 'receiptFooter',
-        'orderTypes', 'kitchenEnabled'
+        'orderTypes', 'kitchenEnabled',
+        'silentPrintingEnabled', 'selectedPrinter'
     ]
     
     for field in allowed_fields:

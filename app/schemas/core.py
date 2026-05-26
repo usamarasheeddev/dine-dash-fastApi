@@ -19,6 +19,9 @@ class CompanyBase(BaseModel):
     receiptFooter: Optional[str] = None
     orderTypes: Dict = {"dineIn": True, "takeaway": True, "delivery": True}
     kitchenEnabled: bool = False
+    silentPrintingEnabled: bool = False
+    selectedPrinter: Optional[str] = ""
+
 
 class CompanyCreate(CompanyBase):
     pass

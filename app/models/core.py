@@ -24,6 +24,9 @@ class Company(Base, TimestampMixin):
     receiptFooter: Mapped[Optional[str]] = mapped_column(Text)
     orderTypes: Mapped[dict] = mapped_column(JSON, default={"dineIn": True, "takeaway": True, "delivery": True})
     kitchenEnabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    silentPrintingEnabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    selectedPrinter: Mapped[Optional[str]] = mapped_column(String, default="")
+
 
     users = relationship("User", back_populates="company")
     branches = relationship("Branch", back_populates="company")
