@@ -1,5 +1,5 @@
 from typing import Any, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
@@ -10,7 +10,11 @@ from app.models import InventoryItem, InventoryLedger, InventoryCategory
 from app.models.products import Product
 from app.models.core import User
 from app.schemas.business import Inventory as InventorySchema, InventoryCreate, InventoryLedger as LedgerSchema
-from app.schemas.inventory import InventoryCategoryOut, InventoryCategoryCreate, InventoryCategoryUpdate
+from app.schemas.inventory import (
+    InventoryCategoryOut, InventoryCategoryCreate, InventoryCategoryUpdate,
+    InventoryMovementResponse, InventoryItemOut, InventoryLedgerOut,
+    PaginatedInventoryLedgerResponse
+)
 
 router = APIRouter()
 
@@ -85,7 +89,7 @@ async def update_item(
     await db.refresh(item)
     return item
 
-@router.post("/{id}/movement")
+@router.post("/{id}/movement", response_model=InventoryMovementResponse)
 async def add_stock_movement(
     *,
     db: AsyncSession = Depends(deps.get_db),
@@ -141,14 +145,19 @@ async def add_stock_movement(
     await db.refresh(item)
     await db.refresh(ledger)
     
+    # Eagerly attach user for response serialization
+    ledger.user = current_user
+    
     return {"item": item, "ledger": ledger}
 
-@router.get("/{id}/ledger", response_model=List[LedgerSchema])
+@router.get("/{id}/ledger", response_model=PaginatedInventoryLedgerResponse)
 async def get_inventory_ledger(
     *,
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
-    id: int
+    id: int,
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1)
 ) -> Any:
     # Verify item access
     result = await db.execute(select(InventoryItem).where(InventoryItem.id == id, InventoryItem.companyId == current_user.companyId))
@@ -158,10 +167,23 @@ async def get_inventory_ledger(
     query = select(InventoryLedger).where(
         InventoryLedger.inventoryItemId == id, 
         InventoryLedger.companyId == current_user.companyId
-    ).options(joinedload(InventoryLedger.user)).order_by(InventoryLedger.created_at.desc())
+    ).options(joinedload(InventoryLedger.user)).order_by(InventoryLedger.createdAt.desc())
     
-    result = await db.execute(query)
-    return result.scalars().all()
+    # Get total count
+    count_query = select(func.count()).select_from(query.subquery())
+    total_count = await db.scalar(count_query) or 0
+    
+    # Get page rows
+    offset = (page - 1) * limit
+    result = await db.execute(query.offset(offset).limit(limit))
+    ledger_entries = result.unique().scalars().all()
+    
+    return {
+        "ledger": ledger_entries,
+        "totalCount": total_count,
+        "totalPages": (total_count + limit - 1) // limit if total_count > 0 else 1,
+        "currentPage": page
+    }
 
 @router.get("/categories", response_model=List[InventoryCategoryOut])
 async def get_categories(

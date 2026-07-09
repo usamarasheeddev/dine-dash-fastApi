@@ -1,7 +1,7 @@
 from typing import Any, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func, and_, or_
 from sqlalchemy.orm import joinedload
 
 from app.api import deps
@@ -12,18 +12,46 @@ from app.schemas.customer import CustomerOut as CustomerSchema, CustomerCreate, 
 
 router = APIRouter()
 
-@router.get("/", response_model=List[dict]) # Use dict for the custom formatted response
+@router.get("/", response_model=dict)
 async def get_customers(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1),
+    search: Optional[str] = Query(None)
 ) -> Any:
-    # Matching Node logic: include ledger and orders
-    query = select(Customer).where(Customer.companyId == current_user.companyId).options(
+    offset = (page - 1) * limit
+    
+    query = select(Customer).where(Customer.companyId == current_user.companyId)
+    
+    if search:
+        terms = [f"%{term.strip()}%" for term in search.split() if term.strip()]
+        for term in terms:
+            query = query.where(
+                or_(
+                    Customer.name.like(term),
+                    Customer.phone.like(term),
+                    Customer.address.like(term)
+                )
+            )
+            
+    query = query.options(
         joinedload(Customer.ledger_entries),
         joinedload(Customer.orders)
-    ).order_by(Customer.created_at.desc())
+    ).order_by(Customer.createdAt.desc())
     
-    result = await db.execute(query)
+    # Get total count
+    count_query = select(func.count()).select_from(query.subquery())
+    total_count = await db.scalar(count_query) or 0
+    
+    # Get total outstanding balance sum
+    outstanding_query = select(func.sum(Customer.current_balance)).where(
+        Customer.companyId == current_user.companyId
+    )
+    total_outstanding = await db.scalar(outstanding_query) or 0.0
+    
+    # Get page rows
+    result = await db.execute(query.offset(offset).limit(limit))
     customers = result.unique().scalars().all()
     
     formatted = []
@@ -34,21 +62,27 @@ async def get_customers(
             "phone": c.phone,
             "email": c.email or '',
             "address": c.address,
-            "balance": float(c.current_balance),
-            "orders": len(c.orders),
+            "balance": float(c.current_balance or 0.0),
+            "orders": len(c.orders) if c.orders else 0,
             "ledger": [
                 {
                     "id": l.id,
                     "type": l.type,
-                    "amount": float(l.amount),
+                    "amount": float(l.amount or 0.0),
                     "note": l.note,
                     "date": l.date
                 } for l in c.ledger_entries
-            ],
-            "createdAt": c.created_at
+            ] if c.ledger_entries else [],
+            "createdAt": c.createdAt
         })
-    
-    return formatted
+        
+    return {
+        "customers": formatted,
+        "totalCount": total_count,
+        "totalPages": (total_count + limit - 1) // limit if total_count > 0 else 1,
+        "currentPage": page,
+        "totalOutstanding": float(total_outstanding)
+    }
 
 @router.post("/", response_model=CustomerSchema)
 async def create_customer(

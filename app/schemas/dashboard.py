@@ -7,8 +7,10 @@ from app.schemas.inventory import InventoryItemOut
 
 class DashboardStatsSub(BaseModel):
     today_revenue: float
+    today_credit: float
     today_orders_count: int
     total_revenue: float
+    total_credit: float
     total_orders_count: int
     total_completed_count: int
     avg_order_value: float

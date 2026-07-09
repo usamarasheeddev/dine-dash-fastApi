@@ -26,6 +26,8 @@ class Order(Base, TimestampMixin):
 
     items = relationship("OrderItem", back_populates="order")
     customer = relationship("Customer", overlaps="orders")
+    waiter = relationship("Waiter")
+    table = relationship("Table")
 
 class OrderItem(Base, TimestampMixin):
     __tablename__ = "OrderItems"
@@ -40,3 +42,4 @@ class OrderItem(Base, TimestampMixin):
     addons: Mapped[Optional[list]] = mapped_column(JSON)
  
     order = relationship("Order", back_populates="items")
+    product = relationship("Product")

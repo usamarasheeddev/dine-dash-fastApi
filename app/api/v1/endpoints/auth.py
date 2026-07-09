@@ -292,3 +292,41 @@ async def reset_password(
     await db.commit()
 
     return {"success": True, "message": "Password reset successfully"}
+
+@router.get("/getUser", response_model=dict)
+async def get_user(
+    current_user: User = Depends(deps.get_current_user),
+    db: AsyncSession = Depends(deps.get_db)
+) -> Any:
+    # Check if user is active
+    if current_user.status == "inactive":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Your account is inactive."
+        )
+
+    # Check Company Status (Exempt superadmins)
+    if current_user.role != 'superadmin' and current_user.companyId:
+        from app.models.core import Company
+        res = await db.execute(select(Company).where(Company.id == current_user.companyId))
+        company = res.scalar_one_or_none()
+        if not company or company.status != 'active':
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Access blocked: Your company account is {company.status if company else 'inactive'}. Please contact support."
+            )
+
+    return {
+        "success": True,
+        "data": {
+            "user_details": {
+                "id": current_user.id,
+                "username": current_user.username,
+                "fullName": current_user.username,
+                "phone": '',
+                "email": current_user.email,
+                "user_role": current_user.role,
+                "companyId": current_user.companyId
+            }
+        }
+    }

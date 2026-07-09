@@ -31,3 +31,4 @@ class Product(Base, TimestampMixin):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     category = relationship("ProductCategory", back_populates="products")
+    recipe_items = relationship("RecipeItem", back_populates="product", cascade="all, delete-orphan")

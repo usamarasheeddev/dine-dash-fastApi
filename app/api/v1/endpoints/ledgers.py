@@ -38,7 +38,7 @@ async def add_voucher(
     amount = float(voucher_in.get("amount", 0))
     v_type = voucher_in.get("type") # credit or debit
     
-    async with db.begin():
+    try:
         new_voucher = Voucher(
             customerId=customer_id,
             amount=amount,
@@ -62,7 +62,10 @@ async def add_voucher(
                 customer.current_balance = float(customer.current_balance) + amount
             db.add(customer)
             
-    await db.commit()
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
     return new_voucher
 
 @router.delete("/{id}")
@@ -72,7 +75,7 @@ async def delete_voucher(
     current_user: User = Depends(deps.get_current_user),
     id: int
 ) -> Any:
-    async with db.begin():
+    try:
         res = await db.execute(select(Voucher).where(
             Voucher.id == id, 
             Voucher.companyId == current_user.companyId
@@ -95,6 +98,8 @@ async def delete_voucher(
             db.add(customer)
             
         await db.delete(voucher)
-        
-    await db.commit()
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
     return {"message": "Voucher deleted"}

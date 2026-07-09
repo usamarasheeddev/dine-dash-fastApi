@@ -54,6 +54,24 @@ endpoints = [
         "payload": None
     },
     {
+        "name": "Get Recipes (Auth Protected)",
+        "method": "GET",
+        "url": f"{base_url}/api/recipes/",
+        "payload": None
+    },
+    {
+        "name": "Get Active Register Session (Auth Protected)",
+        "method": "GET",
+        "url": f"{base_url}/api/register/active",
+        "payload": None
+    },
+    {
+        "name": "Get Expenses (Auth Protected)",
+        "method": "GET",
+        "url": f"{base_url}/api/expenses/",
+        "payload": None
+    },
+    {
         "name": "Get Customers (Auth Protected)",
         "method": "GET",
         "url": f"{base_url}/api/customers/?page=1&limit=10&search=",

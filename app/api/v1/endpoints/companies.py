@@ -34,7 +34,7 @@ async def get_all_companies(
     if current_user.role != "superadmin":
         raise HTTPException(status_code=403, detail="Not authorized")
     
-    result = await db.execute(select(Company).order_by(Company.created_at.desc()))
+    result = await db.execute(select(Company).order_by(Company.createdAt.desc()))
     return result.scalars().all()
 
 @router.get("/my-settings", response_model=CompanySchema)

@@ -11,10 +11,11 @@ from app.models.orders import Order, OrderItem
 from app.models.products import Product
 from app.models.inventory import InventoryItem
 from app.models.core import User, Company
+from app.schemas.dashboard import DashboardResponse
 
 router = APIRouter()
 
-@router.get("/stats")
+@router.get("/stats", response_model=DashboardResponse)
 async def get_dashboard_stats(
     db: AsyncSession = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
@@ -114,30 +115,33 @@ async def get_dashboard_stats(
     
     # --- Recent Orders ---
     recent_query = select(Order).where(Order.companyId == company_id).options(
-        joinedload(Order.customer)
+        joinedload(Order.items).joinedload(OrderItem.product),
+        joinedload(Order.customer),
+        joinedload(Order.waiter),
+        joinedload(Order.table)
     ).order_by(Order.createdAt.desc()).limit(8)
     recent_res = await db.execute(recent_query)
     recent_orders = recent_res.unique().scalars().all()
     
     return {
         "stats": {
-            "todayRevenue": today_revenue,
-            "todayCredit": today_credit,
-            "todayOrdersCount": today_orders_count or 0,
-            "totalRevenue": total_revenue,
-            "totalCredit": total_credit,
-            "totalOrdersCount": await db.scalar(select(func.count(Order.id)).where(Order.companyId == company_id)),
-            "totalCompletedCount": total_completed,
-            "avgOrderValue": avg_order_value
+            "today_revenue": today_revenue,
+            "today_credit": today_credit,
+            "today_orders_count": today_orders_count or 0,
+            "total_revenue": total_revenue,
+            "total_credit": total_credit,
+            "total_orders_count": await db.scalar(select(func.count(Order.id)).where(Order.companyId == company_id)),
+            "total_completed_count": total_completed,
+            "avg_order_value": avg_order_value
         },
-        "ordersByStatus": orders_by_status,
+        "orders_by_status": orders_by_status,
         "inventory": {
-            "lowStockItems": list(low_stock.all()),
-            "outOfStockItems": list(out_of_stock.all()),
-            "totalStockValue": float(inv_data[0] or 0),
-            "totalInventoryItems": int(inv_data[1] or 0)
+            "low_stock_items": list(low_stock.all()),
+            "out_of_stock_items": list(out_of_stock.all()),
+            "total_stock_value": float(inv_data[0] or 0),
+            "total_inventory_items": int(inv_data[1] or 0)
         },
-        "topProducts": top_products,
-        "graphData": [], # Simplified for now, can be ported exactly if needed
-        "recentOrders": recent_orders
+        "top_products": top_products,
+        "graph_data": [],
+        "recent_orders": recent_orders
     }

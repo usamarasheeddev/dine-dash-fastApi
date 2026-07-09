@@ -43,3 +43,4 @@ class InventoryLedger(Base, TimestampMixin):
     note: Mapped[Optional[str]] = mapped_column(Text)
 
     inventoryItem = relationship("InventoryItem", back_populates="ledger")
+    user = relationship("User")

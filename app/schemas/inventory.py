@@ -36,7 +36,12 @@ class InventoryLedgerOut(InventoryLedgerBase):
     
     class UserOut(BaseModel):
         id: int
-        full_name: str = Field(..., alias="name")
+        username: str = Field(..., alias="name")
+        
+        model_config = ConfigDict(
+            from_attributes=True,
+            populate_by_name=True
+        )
     
     user: Optional[UserOut] = None
 
@@ -123,6 +128,26 @@ class InventoryCategoryOut(InventoryCategoryBase):
 
     model_config = ConfigDict(
         from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
+
+class InventoryMovementResponse(BaseModel):
+    item: InventoryItemOut
+    ledger: InventoryLedgerOut
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
+
+class PaginatedInventoryLedgerResponse(BaseModel):
+    ledger: List[InventoryLedgerOut]
+    total_count: int = Field(..., alias="totalCount")
+    total_pages: int = Field(..., alias="totalPages")
+    current_page: int = Field(..., alias="currentPage")
+
+    model_config = ConfigDict(
         populate_by_name=True,
         alias_generator=to_camel
     )

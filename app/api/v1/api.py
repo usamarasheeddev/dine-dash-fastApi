@@ -14,7 +14,10 @@ from app.api.v1.endpoints import (
     ledgers,
     dashboard,
     printers,
-    sync
+    sync,
+    recipes,
+    register,
+    expenses
 )
 
 api_router = APIRouter()
@@ -32,4 +35,7 @@ api_router.include_router(ledgers.router, prefix="/ledgers", tags=["ledgers"])
 api_router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
 api_router.include_router(printers.router, prefix="/printers", tags=["printers"])
 api_router.include_router(sync.router, prefix="/sync", tags=["sync"])
+api_router.include_router(recipes.router, prefix="/recipes", tags=["recipes"])
+api_router.include_router(register.router, prefix="/register", tags=["register"])
+api_router.include_router(expenses.router, prefix="/expenses", tags=["expenses"])
 
