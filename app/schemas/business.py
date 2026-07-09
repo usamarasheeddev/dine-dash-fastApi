@@ -1,4 +1,5 @@
 from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic.alias_generators import to_camel
 from typing import Optional, List, Dict
 from datetime import datetime
 
@@ -9,7 +10,7 @@ class CustomerBase(BaseModel):
     phone: Optional[str] = None
     address: Optional[str] = None
     current_balance: float = 0.00
-    companyId: int
+    companyId: Optional[int] = None
 
 class CustomerCreate(CustomerBase):
     pass
@@ -18,11 +19,15 @@ class Customer(CustomerBase):
     id: int
     created_at: datetime
     updated_at: datetime
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
 
 class LedgerBase(BaseModel):
     customerId: int
-    companyId: int
+    companyId: Optional[int] = None
     type: str
     amount: float
     note: Optional[str] = None
@@ -32,11 +37,15 @@ class Ledger(LedgerBase):
     id: int
     created_at: datetime
     updated_at: datetime
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
 
 # --- Inventory ---
 class InventoryBase(BaseModel):
-    companyId: int
+    companyId: Optional[int] = None
     productId: Optional[int] = None
     name: str
     category: Optional[str] = None
@@ -54,11 +63,15 @@ class Inventory(InventoryBase):
     totalWaste: float = 0.0
     created_at: datetime
     updated_at: datetime
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
 
 class InventoryLedgerBase(BaseModel):
     inventoryItemId: int
-    companyId: int
+    companyId: Optional[int] = None
     userId: int
     type: str
     quantityChange: float
@@ -71,7 +84,11 @@ class InventoryLedger(InventoryLedgerBase):
     id: int
     created_at: datetime
     updated_at: datetime
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
 
 # --- Orders ---
 class OrderItemBase(BaseModel):
@@ -85,7 +102,11 @@ class OrderItemBase(BaseModel):
 class OrderItem(OrderItemBase):
     id: int
     orderId: int
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
 
 class OrderBase(BaseModel):
     orderType: str
@@ -99,7 +120,7 @@ class OrderBase(BaseModel):
     tableId: Optional[int] = None
     customerId: Optional[int] = None
     branchId: Optional[int] = None
-    companyId: int
+    companyId: Optional[int] = None
     isUploaded: bool = False
     editHistory: List[Dict] = []
 
@@ -118,12 +139,16 @@ class Order(OrderBase):
     items: List[OrderItem]
     created_at: datetime
     updated_at: datetime
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )
 
 # --- Service Requests ---
 class ServiceRequestBase(BaseModel):
     tableId: int
-    companyId: int
+    companyId: Optional[int] = None
     type: str
     status: str = "pending"
     note: Optional[str] = None
@@ -135,4 +160,8 @@ class ServiceRequest(ServiceRequestBase):
     id: int
     created_at: datetime
     updated_at: datetime
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )

@@ -26,6 +26,7 @@ class Company(Base, TimestampMixin):
     kitchenEnabled: Mapped[bool] = mapped_column(Boolean, default=False)
     silentPrintingEnabled: Mapped[bool] = mapped_column(Boolean, default=False)
     selectedPrinter: Mapped[Optional[str]] = mapped_column(String, default="")
+    mode: Mapped[str] = mapped_column(String, default="online")
 
 
     users = relationship("User", back_populates="company")

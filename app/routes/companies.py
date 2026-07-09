@@ -11,6 +11,7 @@ from app.models.service_request import ServiceRequest
 from app.schemas.company import CompanyCreate, CompanyUpdate, CompanyOut, DashboardStats
 from app.api.deps import get_current_user, RoleChecker
 from app.core.security import get_password_hash
+from app.core.license import verify_and_parse_license
 
 router = APIRouter()
 
@@ -213,3 +214,70 @@ async def renew_subscription(
         "expiryDate": company.expiry_date,
         "subscriptionPlan": company.subscription_plan
     }
+
+@router.post("/activate-license", response_model=dict)
+async def activate_license(
+    payload_data: Dict[str, str],
+    db: AsyncSession = Depends(get_db)
+):
+    license_key = payload_data.get("license_key")
+    if not license_key:
+        raise HTTPException(status_code=400, detail="License key is required")
+        
+    parsed = verify_and_parse_license(license_key)
+    if not parsed:
+        raise HTTPException(status_code=400, detail="Invalid or expired license key")
+        
+    company_id = parsed.get("company_id")
+    result = await db.execute(select(Company).where(Company.id == company_id))
+    company = result.scalars().first()
+    
+    expiry_date = datetime.fromisoformat(parsed.get("expiry_date"))
+    
+    if not company:
+        # Create company
+        company = Company(
+            id=company_id,
+            name=parsed.get("company_name"),
+            email=parsed.get("company_email"),
+            status="active",
+            subscription_plan=parsed.get("subscription_plan", "basic"),
+            subscription_price=parsed.get("subscription_price", 0.0),
+            expiry_date=expiry_date
+        )
+        db.add(company)
+        await db.flush()
+    else:
+        # Update existing
+        company.subscription_plan = parsed.get("subscription_plan", "basic")
+        company.subscription_price = parsed.get("subscription_price", 0.0)
+        company.expiry_date = expiry_date
+        company.status = "active"
+        
+    # Check/Create admin user
+    admin_email = parsed.get("admin_email")
+    if admin_email:
+        user_result = await db.execute(select(User).where(User.email == admin_email))
+        admin_user = user_result.scalars().first()
+        if not admin_user:
+            admin_user = User(
+                username=parsed.get("admin_username", "admin"),
+                email=admin_email,
+                password=parsed.get("admin_password_hash"), # Save direct pre-hashed password
+                role="admin",
+                company_id=company.id
+            )
+            db.add(admin_user)
+            
+    await db.commit()
+    
+    return {
+        "message": "License activated successfully",
+        "company": {
+            "id": company.id,
+            "name": company.name,
+            "subscription_plan": company.subscription_plan,
+            "expiry_date": company.expiry_date.isoformat()
+        }
+    }
+

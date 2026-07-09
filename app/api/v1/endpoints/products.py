@@ -51,7 +51,7 @@ async def update_category(
         raise HTTPException(status_code=404, detail="Category not found")
         
     for field, value in category_in.items():
-        if hasattr(category, field):
+        if field in ProductCategory.__mapper__.column_attrs.keys() and field not in {"id", "companyId", "createdAt", "updatedAt", "created_at", "updated_at"}:
             setattr(category, field, value)
             
     db.add(category)
@@ -111,8 +111,14 @@ async def create_product(
     )
     db.add(new_product)
     await db.commit()
-    await db.refresh(new_product)
-    return new_product
+    
+    # Reload with category eagerly loaded
+    res = await db.execute(
+        select(Product)
+        .where(Product.id == new_product.id)
+        .options(joinedload(Product.category))
+    )
+    return res.scalar_one()
 
 @router.put("/{id}", response_model=ProductSchema)
 async def update_product(
@@ -128,13 +134,19 @@ async def update_product(
         raise HTTPException(status_code=404, detail="Product not found")
         
     for field, value in product_in.items():
-        if hasattr(product, field):
+        if field in Product.__mapper__.column_attrs.keys() and field not in {"id", "companyId", "createdAt", "updatedAt", "created_at", "updated_at"}:
             setattr(product, field, value)
             
     db.add(product)
     await db.commit()
-    await db.refresh(product)
-    return product
+    
+    # Reload with category eagerly loaded
+    res = await db.execute(
+        select(Product)
+        .where(Product.id == product.id)
+        .options(joinedload(Product.category))
+    )
+    return res.scalar_one()
 
 @router.delete("/{id}")
 async def delete_product(

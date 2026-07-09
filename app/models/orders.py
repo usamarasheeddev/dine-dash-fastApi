@@ -21,9 +21,11 @@ class Order(Base, TimestampMixin):
     branchId: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("Branches.id"))
     companyId: Mapped[int] = mapped_column(Integer, ForeignKey("Companies.id"))
     isUploaded: Mapped[bool] = mapped_column(Boolean, default=False)
+    syncId: Mapped[Optional[str]] = mapped_column(String, unique=True, index=True)
     editHistory: Mapped[list] = mapped_column(JSON, default=[])
 
     items = relationship("OrderItem", back_populates="order")
+    customer = relationship("Customer", overlaps="orders")
 
 class OrderItem(Base, TimestampMixin):
     __tablename__ = "OrderItems"

@@ -1,0 +1,13 @@
+import sys
+from pathlib import Path
+
+# Add app to path
+script_dir = Path(__file__).resolve().parent
+sys.path.append(str(script_dir.parent))
+
+from app.core.license import verify_and_parse_license
+
+license_key = "eyJjb21wYW55X2lkIjoyLCJjb21wYW55X25hbWUiOiJBRkMiLCJjb21wYW55X2VtYWlsIjoicmFzaGVlZHVzYW1hODA1QGdtYWlsLmNvbSIsImV4cGlyeV9kYXRlIjoiMjAyNi0wOC0wN1QxNzo0MjoyMi43MjlaIiwic3Vic2NyaXB0aW9uX3BsYW4iOiJ0cmlhbCIsInN1YnNjcmlwdGlvbl9wcmljZSI6MCwiYWRtaW5fZW1haWwiOiJyYXNoZWVkdXNhbWE4MDVAZ21haWwuY29tIiwiYWRtaW5fdXNlcm5hbWUiOiJBZG1pbiIsImFkbWluX3Bhc3N3b3JkX2hhc2giOiIkMmIkMTAkbjVZNUVTSXhkV0lFSUtTM05oU0JFT3VDN2NXQUNTbWs3NGY5TFZ0Smw4TERIQzFJbXZwMC4iLCJtb2RlIjoiaHlicmlkIn0.0179970395efdd20af4821c33c8d2fe822983e973d2087fc2b103e1ec41df67b"
+
+result = verify_and_parse_license(license_key)
+print("Verify Result:", result)

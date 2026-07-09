@@ -17,6 +17,7 @@ class Customer(Base, TimestampMixin):
     companyId: Mapped[int] = mapped_column(Integer, ForeignKey("Companies.id"))
 
     ledger_entries = relationship("CustomerLedger", back_populates="customer")
+    orders = relationship("Order")
 
 class CustomerLedger(Base, TimestampMixin):
     __tablename__ = "CustomerLedgers"

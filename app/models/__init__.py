@@ -2,8 +2,10 @@ from .base import Base
 from .core import Company, Branch, User, Waiter, Table, ServiceRequest
 from .products import ProductCategory, Product
 from .customers import Customer, CustomerLedger, Voucher
-from .inventory import InventoryItem, InventoryLedger
+from .inventory import InventoryItem, InventoryLedger, InventoryCategory
 from .orders import Order, OrderItem
+from .sync_outbox import SyncOutbox
+from .sync_log import SyncLog
 
 __all__ = [
     "Base",
@@ -19,7 +21,10 @@ __all__ = [
     "Voucher",
     "InventoryItem",
     "InventoryLedger",
+    "InventoryCategory",
     "Order",
     "OrderItem",
     "ServiceRequest",
+    "SyncOutbox",
+    "SyncLog",
 ]

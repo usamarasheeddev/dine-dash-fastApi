@@ -105,3 +105,24 @@ class InventoryItemOut(InventoryItemBase):
         if isinstance(v, list):
             return v[0] if v else None
         return v
+
+class InventoryCategoryBase(BaseModel):
+    name: str
+    companyId: Optional[int] = None
+
+class InventoryCategoryCreate(InventoryCategoryBase):
+    pass
+
+class InventoryCategoryUpdate(BaseModel):
+    name: Optional[str] = None
+
+class InventoryCategoryOut(InventoryCategoryBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel
+    )

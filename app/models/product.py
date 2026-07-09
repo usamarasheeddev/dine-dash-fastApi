@@ -17,6 +17,7 @@ class Product(Base):
     is_favourite = Column(Boolean, default=False)
     company_id = Column(Integer, ForeignKey("companies.id"))
     inventory_item_id = Column(Integer, ForeignKey("inventory_items.id"), nullable=True)
+    sync_id = Column(String, unique=True, nullable=True, index=True)
     variations = Column(JSONB, default=[])
     addons = Column(JSONB, default=[])
     active = Column(Boolean, default=True)

@@ -4,6 +4,13 @@ from typing import List, Optional
 from datetime import datetime
 from .base import Base, TimestampMixin
 
+class InventoryCategory(Base, TimestampMixin):
+    __tablename__ = "InventoryCategories"
+    
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    companyId: Mapped[int] = mapped_column(Integer, ForeignKey("Companies.id"))
+    name: Mapped[str] = mapped_column(String)
+
 class InventoryItem(Base, TimestampMixin):
     __tablename__ = "InventoryItems"
     
@@ -19,6 +26,7 @@ class InventoryItem(Base, TimestampMixin):
     supplier: Mapped[Optional[str]] = mapped_column(String)
 
     ledger = relationship("InventoryLedger", back_populates="inventoryItem")
+    linkedProduct = relationship("Product", foreign_keys=[productId])
 
 class InventoryLedger(Base, TimestampMixin):
     __tablename__ = "InventoryLedgers"

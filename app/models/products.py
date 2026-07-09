@@ -25,6 +25,7 @@ class Product(Base, TimestampMixin):
     isFavourite: Mapped[bool] = mapped_column(Boolean, default=False)
     companyId: Mapped[int] = mapped_column(Integer, ForeignKey("Companies.id"))
     inventoryItemId: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("InventoryItems.id"))
+    syncId: Mapped[Optional[str]] = mapped_column(String, unique=True, index=True)
     variations: Mapped[list] = mapped_column(JSON, default=[])
     addons: Mapped[list] = mapped_column(JSON, default=[])
     active: Mapped[bool] = mapped_column(Boolean, default=True)

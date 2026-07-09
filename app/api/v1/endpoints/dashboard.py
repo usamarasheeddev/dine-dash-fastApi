@@ -1,7 +1,7 @@
 from typing import Any, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_, or_, literal_column
+from sqlalchemy import select, func, and_, or_, literal_column, case
 from sqlalchemy.orm import joinedload
 from datetime import datetime, timedelta
 import pytz
@@ -40,12 +40,12 @@ async def get_dashboard_stats(
     today_stats_query = select(
         func.count(Order.id).label("count"),
         func.sum(Order.finalTotal).label("revenue"),
-        func.sum(func.case((Order.paymentMethod == 'credit', Order.finalTotal), else_=0)).label("credit")
+        func.sum(case((Order.paymentMethod == 'credit', Order.finalTotal), else_=0)).label("credit")
     ).where(
         Order.companyId == company_id,
         Order.status == 'completed',
-        Order.created_at >= today_start_utc,
-        Order.created_at < today_end_utc
+        Order.createdAt >= today_start_utc,
+        Order.createdAt < today_end_utc
     )
     today_res = await db.execute(today_stats_query)
     today_data = today_res.one()
@@ -56,15 +56,15 @@ async def get_dashboard_stats(
     # Today total count (all statuses)
     today_orders_count = await db.scalar(select(func.count(Order.id)).where(
         Order.companyId == company_id,
-        Order.created_at >= today_start_utc,
-        Order.created_at < today_end_utc
+        Order.createdAt >= today_start_utc,
+        Order.createdAt < today_end_utc
     ))
     
     # --- All Time Stats ---
     all_time_query = select(
         func.count(Order.id).label("count"),
         func.sum(Order.finalTotal).label("revenue"),
-        func.sum(func.case((Order.paymentMethod == 'credit', Order.finalTotal), else_=0)).label("credit")
+        func.sum(case((Order.paymentMethod == 'credit', Order.finalTotal), else_=0)).label("credit")
     ).where(
         Order.companyId == company_id,
         Order.status == 'completed'
@@ -115,7 +115,7 @@ async def get_dashboard_stats(
     # --- Recent Orders ---
     recent_query = select(Order).where(Order.companyId == company_id).options(
         joinedload(Order.customer)
-    ).order_by(Order.created_at.desc()).limit(8)
+    ).order_by(Order.createdAt.desc()).limit(8)
     recent_res = await db.execute(recent_query)
     recent_orders = recent_res.unique().scalars().all()
     

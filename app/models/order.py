@@ -20,6 +20,7 @@ class Order(Base):
     branch_id = Column(Integer, ForeignKey("branches.id"))
     company_id = Column(Integer, ForeignKey("companies.id"))
     is_uploaded = Column(Boolean, default=False)
+    sync_id = Column(String, unique=True, nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

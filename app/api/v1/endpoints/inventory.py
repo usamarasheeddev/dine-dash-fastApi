@@ -6,10 +6,11 @@ from sqlalchemy.orm import joinedload
 from datetime import datetime
 
 from app.api import deps
-from app.models.inventory import InventoryItem, InventoryLedger
+from app.models import InventoryItem, InventoryLedger, InventoryCategory
 from app.models.products import Product
 from app.models.core import User
 from app.schemas.business import Inventory as InventorySchema, InventoryCreate, InventoryLedger as LedgerSchema
+from app.schemas.inventory import InventoryCategoryOut, InventoryCategoryCreate, InventoryCategoryUpdate
 
 router = APIRouter()
 
@@ -54,7 +55,7 @@ async def create_item(
     item_in: InventoryCreate
 ) -> Any:
     new_item = InventoryItem(
-        **item_in.model_dump(),
+        **item_in.model_dump(exclude={"companyId"}),
         companyId=current_user.companyId
     )
     db.add(new_item)
@@ -161,3 +162,74 @@ async def get_inventory_ledger(
     
     result = await db.execute(query)
     return result.scalars().all()
+
+@router.get("/categories", response_model=List[InventoryCategoryOut])
+async def get_categories(
+    db: AsyncSession = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    result = await db.execute(
+        select(InventoryCategory)
+        .where(InventoryCategory.companyId == current_user.companyId)
+        .order_by(InventoryCategory.name.asc())
+    )
+    return result.scalars().all()
+
+@router.post("/categories", response_model=InventoryCategoryOut)
+async def add_category(
+    *,
+    db: AsyncSession = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+    category_in: InventoryCategoryCreate
+) -> Any:
+    new_cat = InventoryCategory(
+        name=category_in.name,
+        companyId=current_user.companyId
+    )
+    db.add(new_cat)
+    await db.commit()
+    await db.refresh(new_cat)
+    return new_cat
+
+@router.put("/categories/{id}", response_model=InventoryCategoryOut)
+async def update_category(
+    *,
+    db: AsyncSession = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+    id: int,
+    category_in: InventoryCategoryUpdate
+) -> Any:
+    result = await db.execute(
+        select(InventoryCategory)
+        .where(InventoryCategory.id == id, InventoryCategory.companyId == current_user.companyId)
+    )
+    category = result.scalar_one_or_none()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+        
+    if category_in.name is not None:
+        category.name = category_in.name
+        
+    db.add(category)
+    await db.commit()
+    await db.refresh(category)
+    return category
+
+@router.delete("/categories/{id}", response_model=dict)
+async def delete_category(
+    *,
+    db: AsyncSession = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+    id: int
+) -> Any:
+    result = await db.execute(
+        select(InventoryCategory)
+        .where(InventoryCategory.id == id, InventoryCategory.companyId == current_user.companyId)
+    )
+    category = result.scalar_one_or_none()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+        
+    await db.delete(category)
+    await db.commit()
+    return {"message": "Category deleted successfully"}
