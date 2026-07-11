@@ -103,7 +103,19 @@ async def create_customer(
     db.add(new_customer)
     await db.commit()
     await db.refresh(new_customer)
-    return new_customer
+    
+    return {
+        "id": new_customer.id,
+        "name": new_customer.name,
+        "phone": new_customer.phone,
+        "email": new_customer.email or '',
+        "address": new_customer.address,
+        "initialBalance": float(new_customer.initial_balance),
+        "currentBalance": float(new_customer.current_balance),
+        "orders": 0,
+        "ledger": [],
+        "createdAt": new_customer.createdAt
+    }
 
 @router.put("/{id}", response_model=CustomerSchema)
 async def update_customer(
@@ -113,7 +125,14 @@ async def update_customer(
     id: int,
     customer_in: dict
 ) -> Any:
-    result = await db.execute(select(Customer).where(Customer.id == id, Customer.companyId == current_user.companyId))
+    result = await db.execute(
+        select(Customer)
+        .where(Customer.id == id, Customer.companyId == current_user.companyId)
+        .options(
+            joinedload(Customer.orders),
+            joinedload(Customer.ledger_entries)
+        )
+    )
     customer = result.scalar_one_or_none()
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
@@ -125,7 +144,30 @@ async def update_customer(
     db.add(customer)
     await db.commit()
     await db.refresh(customer)
-    return customer
+    
+    return {
+        "id": customer.id,
+        "name": customer.name,
+        "phone": customer.phone,
+        "email": customer.email or '',
+        "address": customer.address,
+        "initialBalance": float(customer.initial_balance),
+        "currentBalance": float(customer.current_balance),
+        "orders": len(customer.orders) if customer.orders else 0,
+        "ledger": [
+            {
+                "id": l.id,
+                "type": l.type,
+                "amount": float(l.amount or 0.0),
+                "note": l.note,
+                "date": l.date,
+                "customerId": l.customerId,
+                "companyId": l.companyId,
+                "createdAt": l.createdAt
+            } for l in customer.ledger_entries
+        ] if customer.ledger_entries else [],
+        "createdAt": customer.createdAt
+    }
 
 @router.post("/{id}/ledger")
 async def add_ledger_entry(
