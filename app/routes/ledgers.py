@@ -10,6 +10,7 @@ from app.models.customer import Customer
 from app.models.user import User
 from app.schemas.ledger import VoucherCreate, VoucherOut
 from app.api.deps import get_current_user
+from app.utils.cache import cache
 
 router = APIRouter()
 
@@ -59,6 +60,8 @@ async def add_voucher(
     await db.commit()
     await db.refresh(new_voucher)
     
+    cache.invalidate_customer_cache(current_user.company_id)
+    
     # Reload for response
     result = await db.execute(
         select(Voucher).where(Voucher.id == new_voucher.id).options(selectinload(Voucher.customer))
@@ -91,4 +94,6 @@ async def delete_voucher(
             
     await db.delete(voucher)
     await db.commit()
+    
+    cache.invalidate_customer_cache(current_user.company_id)
     return {"message": "Voucher deleted"}

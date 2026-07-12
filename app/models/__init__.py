@@ -4,6 +4,8 @@ from .products import ProductCategory, Product
 from .customers import Customer, CustomerLedger, Voucher
 from .inventory import InventoryItem, InventoryLedger
 from .orders import Order, OrderItem
+from .registersession import RegisterSession
+from .expense import Expense
 
 __all__ = [
     "Base",
@@ -22,4 +24,6 @@ __all__ = [
     "Order",
     "OrderItem",
     "ServiceRequest",
+    "RegisterSession",
+    "Expense",
 ]

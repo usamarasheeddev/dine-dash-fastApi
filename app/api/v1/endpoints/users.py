@@ -18,6 +18,13 @@ async def get_staff(
     result = await db.execute(select(User).where(User.companyId == current_user.companyId))
     return result.scalars().all()
 
+@router.get("/", response_model=List[UserSchema])
+async def get_staff_root(
+    db: AsyncSession = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    return await get_staff(db, current_user)
+
 @router.post("/staff", response_model=UserSchema)
 async def create_staff(
     *,

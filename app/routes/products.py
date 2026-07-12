@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
-from typing import List, Dict, Any
+from sqlalchemy import func
+from typing import List, Dict, Any, Optional
 from app.core.database import get_db
 from app.models.product import Product
 from app.models.product_category import ProductCategory
@@ -18,13 +19,47 @@ router = APIRouter()
 
 # --- Categories ---
 
-@router.get("/categories", response_model=List[ProductCategoryOut])
+@router.get("/categories")
 async def get_categories(
+    page: Optional[int] = Query(None, ge=1),
+    limit: Optional[int] = Query(None, ge=1),
+    search: Optional[str] = Query(None),
+    paginate: Optional[bool] = Query(None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    result = await db.execute(select(ProductCategory).where(ProductCategory.company_id == current_user.company_id))
-    return result.scalars().all()
+    should_paginate = page is not None or paginate is True
+    
+    query = select(ProductCategory).where(ProductCategory.company_id == current_user.company_id)
+    total_query = select(func.count(ProductCategory.id)).where(ProductCategory.company_id == current_user.company_id)
+    
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.where(ProductCategory.name.ilike(term))
+        total_query = total_query.where(ProductCategory.name.ilike(term))
+        
+    query = query.order_by(ProductCategory.name.asc())
+        
+    if should_paginate:
+        page_num = page or 1
+        limit_num = limit or 10
+        offset = (page_num - 1) * limit_num
+        
+        total_result = await db.execute(total_query)
+        total_count = total_result.scalar() or 0
+        
+        result = await db.execute(query.offset(offset).limit(limit_num))
+        categories = result.scalars().all()
+        
+        return {
+            "categories": categories,
+            "totalCount": total_count,
+            "totalPages": (total_count + limit_num - 1) // limit_num if limit_num > 0 else 1,
+            "currentPage": page_num
+        }
+    else:
+        result = await db.execute(query)
+        return result.scalars().all()
 
 @router.post("/categories", response_model=ProductCategoryOut, status_code=status.HTTP_201_CREATED)
 async def add_category(
@@ -84,18 +119,56 @@ async def delete_category(
 
 # --- Products ---
 
-@router.get("/", response_model=List[ProductOut])
+@router.get("/")
 async def get_products(
+    page: Optional[int] = Query(None, ge=1),
+    limit: Optional[int] = Query(None, ge=1),
+    search: Optional[str] = Query(None),
+    categoryId: Optional[int] = Query(None),
+    paginate: Optional[bool] = Query(None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    result = await db.execute(
-        select(Product)
-        .where(Product.company_id == current_user.company_id)
-        .options(selectinload(Product.category))
-    )
-    products = result.scalars().all()
-    return products
+    should_paginate = page is not None or paginate is True
+    
+    query = select(Product).where(Product.company_id == current_user.company_id)
+    total_query = select(func.count(Product.id)).where(Product.company_id == current_user.company_id)
+    
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.where(Product.name.ilike(term))
+        total_query = total_query.where(Product.name.ilike(term))
+        
+    if categoryId:
+        query = query.where(Product.categoryId == categoryId)
+        total_query = total_query.where(Product.categoryId == categoryId)
+        
+    query = query.order_by(Product.name.asc())
+        
+    if should_paginate:
+        page_num = page or 1
+        limit_num = limit or 10
+        offset = (page_num - 1) * limit_num
+        
+        total_result = await db.execute(total_query)
+        total_count = total_result.scalar() or 0
+        
+        result = await db.execute(
+            query.options(selectinload(Product.category))
+            .offset(offset)
+            .limit(limit_num)
+        )
+        products = result.scalars().all()
+        
+        return {
+            "products": products,
+            "totalCount": total_count,
+            "totalPages": (total_count + limit_num - 1) // limit_num if limit_num > 0 else 1,
+            "currentPage": page_num
+        }
+    else:
+        result = await db.execute(query.options(selectinload(Product.category)))
+        return result.scalars().all()
 
 @router.post("/", response_model=ProductOut, status_code=status.HTTP_201_CREATED)
 async def add_product(

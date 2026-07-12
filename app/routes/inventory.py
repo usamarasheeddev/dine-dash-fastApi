@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
+from sqlalchemy import func
 from typing import List, Optional
 from datetime import datetime
 from app.core.database import get_db
@@ -17,18 +18,82 @@ from app.api.deps import get_current_user
 
 router = APIRouter()
 
-@router.get("/", response_model=List[InventoryItemOut])
+@router.get("/")
 async def get_items(
+    page: Optional[int] = Query(None, ge=1),
+    limit: Optional[int] = Query(None, ge=1),
+    search: Optional[str] = Query(None),
+    type: Optional[str] = Query(None),
+    filter: Optional[str] = Query(None),
+    paginate: Optional[bool] = Query(None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    result = await db.execute(
-        select(InventoryItem)
-        .where(InventoryItem.company_id == current_user.company_id)
-        .options(selectinload(InventoryItem.linked_product))
-        .order_by(InventoryItem.created_at.desc())
-    )
-    return result.scalars().all()
+    should_paginate = page is not None or paginate is True
+    
+    query = select(InventoryItem).where(InventoryItem.company_id == current_user.company_id)
+    total_query = select(func.count(InventoryItem.id)).where(InventoryItem.company_id == current_user.company_id)
+    
+    if type:
+        query = query.where(InventoryItem.type == type)
+        total_query = total_query.where(InventoryItem.type == type)
+        
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.where(InventoryItem.name.ilike(term))
+        total_query = total_query.where(InventoryItem.name.ilike(term))
+
+    if filter == "low":
+        query = query.where(InventoryItem.current_stock <= InventoryItem.min_stock, InventoryItem.current_stock > 0)
+        total_query = total_query.where(InventoryItem.current_stock <= InventoryItem.min_stock, InventoryItem.current_stock > 0)
+    elif filter == "out":
+        query = query.where(InventoryItem.current_stock == 0)
+        total_query = total_query.where(InventoryItem.current_stock == 0)
+
+    if should_paginate:
+        page_num = page or 1
+        limit_num = limit or 10
+        offset = (page_num - 1) * limit_num
+        
+        total_result = await db.execute(total_query)
+        total_count = total_result.scalar() or 0
+        
+        # Stats
+        stats_query = select(InventoryItem).where(InventoryItem.company_id == current_user.company_id)
+        if type:
+            stats_query = stats_query.where(InventoryItem.type == type)
+        stats_result = await db.execute(stats_query)
+        all_stats_items = stats_result.scalars().all()
+        
+        low_stock_count = sum(1 for i in all_stats_items if float(i.current_stock or 0) <= float(i.min_stock or 0) and float(i.current_stock or 0) > 0)
+        out_of_stock_count = sum(1 for i in all_stats_items if float(i.current_stock or 0) == 0)
+        total_value = sum(float(i.current_stock or 0) * float(i.cost_price or 0) for i in all_stats_items)
+        
+        result = await db.execute(
+            query.options(selectinload(InventoryItem.linked_product))
+            .order_by(InventoryItem.created_at.desc())
+            .offset(offset)
+            .limit(limit_num)
+        )
+        items = result.scalars().all()
+        
+        return {
+            "items": items,
+            "totalCount": total_count,
+            "totalPages": (total_count + limit_num - 1) // limit_num if limit_num > 0 else 1,
+            "currentPage": page_num,
+            "stats": {
+                "lowStockCount": low_stock_count,
+                "outOfStockCount": out_of_stock_count,
+                "totalValue": float(total_value)
+            }
+        }
+    else:
+        result = await db.execute(
+            query.options(selectinload(InventoryItem.linked_product))
+            .order_by(InventoryItem.created_at.desc())
+        )
+        return result.scalars().all()
 
 @router.post("/", response_model=InventoryItemOut, status_code=status.HTTP_201_CREATED)
 async def add_item(

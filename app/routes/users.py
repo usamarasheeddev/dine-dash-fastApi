@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from sqlalchemy import func, or_
 from typing import List, Optional
 from app.core.database import get_db
 from app.models.user import User
@@ -10,15 +11,69 @@ from app.core.security import get_password_hash
 
 router = APIRouter()
 
-@router.get("/", response_model=List[UserStaffOut])
+@router.get("/")
 async def get_staff(
+    page: Optional[int] = Query(None, ge=1),
+    limit: Optional[int] = Query(None, ge=1),
+    search: Optional[str] = Query(None),
+    role: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    paginate: Optional[bool] = Query(None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    result = await db.execute(
-        select(User).where(User.company_id == current_user.company_id)
-    )
-    return result.scalars().all()
+    should_paginate = page is not None or paginate is True
+    
+    query = select(User).where(User.company_id == current_user.company_id)
+    total_query = select(func.count(User.id)).where(User.company_id == current_user.company_id)
+    
+    if role and role != "all":
+        query = query.where(User.role == role)
+        total_query = total_query.where(User.role == role)
+        
+    if status and status != "all":
+        query = query.where(User.status == status)
+        total_query = total_query.where(User.status == status)
+        
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.where(
+            or_(
+                User.fullName.ilike(term),
+                User.username.ilike(term),
+                User.email.ilike(term)
+            )
+        )
+        total_query = total_query.where(
+            or_(
+                User.fullName.ilike(term),
+                User.username.ilike(term),
+                User.email.ilike(term)
+            )
+        )
+        
+    query = query.order_by(User.fullName.asc(), User.username.asc())
+    
+    if should_paginate:
+        page_num = page or 1
+        limit_num = limit or 10
+        offset = (page_num - 1) * limit_num
+        
+        total_result = await db.execute(total_query)
+        total_count = total_result.scalar() or 0
+        
+        result = await db.execute(query.offset(offset).limit(limit_num))
+        staff = result.scalars().all()
+        
+        return {
+            "staff": staff,
+            "totalCount": total_count,
+            "totalPages": (total_count + limit_num - 1) // limit_num if limit_num > 0 else 1,
+            "currentPage": page_num
+        }
+    else:
+        result = await db.execute(query)
+        return result.scalars().all()
 
 @router.post("/", response_model=UserStaffOut, status_code=status.HTTP_201_CREATED)
 async def create_staff(
